@@ -46,7 +46,7 @@ EINSTIEG = os.path.join(os.path.dirname(os.path.abspath(__file__)), "run_meshopt
 
 MESH_ENDUNGEN = (".glb", ".gltf", ".obj", ".fbx", ".ply", ".stl")
 ORIG_UNTERORDNER = "original"
-GUELTIGE_PROFILE = ("humanoid", "weapon", "armor")
+GUELTIGE_PROFILE = ("humanoid", "weapon", "armor", "humanoid_armor")
 
 
 def fehler(msg):
@@ -139,7 +139,7 @@ def main():
     p = argparse.ArgumentParser(description="Alle Meshes eines Ordners mit meshopt bearbeiten.")
     p.add_argument("ordner", help="Ordner mit den Mesh-Dateien")
     p.add_argument("--profil", required=True, choices=GUELTIGE_PROFILE,
-                   help="Asset-Profil (humanoid/weapon/armor)")
+                   help="Asset-Profil (humanoid/weapon/armor/humanoid_armor)")
     p.add_argument("--zielkb", type=float, default=180.0, help="Zielgroesse in KB (Default 180)")
     p.add_argument("--lods", type=int, default=0, help="LOD-Kette (>=2) zusaetzlich")
     p.add_argument("--preview", action="store_true", help="Vorschau-PNGs erzeugen")

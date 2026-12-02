@@ -17,8 +17,41 @@ def sharp_vert_set(bm, angle_deg: float) -> set[int]:
     return sharp
 
 
+def small_part_verts(bm, rel: float) -> set[int]:
+    """Indizes aller Vertices in Inseln, deren BBox-Diagonale < rel * Asset-Diagonale.
+
+    Hintergrund: Collapse-Decimate bewertet Kollapse mit ABSOLUTEN Quadrik-Fehlern.
+    Ein 15-cm-Emblem neben einem 1.80-m-Koerper erzeugt winzige Fehler und wird
+    deshalb zuerst und am staerksten reduziert -- bis es zerfaellt. Schutzgewicht
+    auf solchen Inseln gleicht das aus.
+    """
+    if rel <= 0:
+        return set()
+    from .health import island_diag, island_verts, islands
+    bm.faces.index_update()
+    isl = islands(bm)
+    if len(isl) < 2:
+        return set()
+    xs = [v.co for v in bm.verts]
+    if not xs:
+        return set()
+    lo = [min(c[i] for c in xs) for i in range(3)]
+    hi = [max(c[i] for c in xs) for i in range(3)]
+    asset = sum((hi[i] - lo[i]) ** 2 for i in range(3)) ** 0.5
+    out = set()
+    for comp in isl:
+        if island_diag(comp) < rel * asset:
+            out.update(v.index for v in island_verts(comp))
+    return out
+
+
 def pre_smooth(obj, prof: dict) -> None:
-    """Nicht-scharfe, innere Vertices vorsichtig glaetten (entrauschen)."""
+    """Nicht-scharfe, innere Vertices vorsichtig glaetten (entrauschen).
+
+    Kleine Inseln (small_part_rel) werden NICHT geglaettet: Laplace-Glaettung
+    schrumpft gekruemmte Bereiche proportional zur Kruemmung -- bei Nieten,
+    Reliefs und kleinen Ornamenten ist das sofort sichtbarer Detailverlust.
+    """
     if prof["pre_smooth_iters"] <= 0:
         return
     bm = bmesh.new()
@@ -26,6 +59,7 @@ def pre_smooth(obj, prof: dict) -> None:
     bm.verts.index_update()
     bm.normal_update()
     sharp = sharp_vert_set(bm, prof["sharp_angle"])
+    sharp |= small_part_verts(bm, prof.get("small_part_rel", 0.0))
     verts = [v for v in bm.verts if v.index not in sharp and not v.is_boundary]
     for _ in range(prof["pre_smooth_iters"]):
         bmesh.ops.smooth_vert(bm, verts=verts, factor=prof["pre_smooth_factor"],
@@ -115,6 +149,9 @@ def build_protect_group(obj, prof: dict) -> tuple[str, int]:
             for v in bm.verts:
                 if v.co.x <= lo or v.co.x >= hi:
                     w[v.index] = max(w[v.index], hr["weight"])
+    sp_w = prof.get("small_part_weight", 0.9)
+    for i in small_part_verts(bm, prof.get("small_part_rel", 0.0)):
+        w[i] = max(w[i], sp_w)
     bm.free()
     obj.vertex_groups.clear()
     vg = obj.vertex_groups.new(name="protect")

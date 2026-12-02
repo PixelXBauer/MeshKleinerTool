@@ -100,13 +100,14 @@ def _uv_unwrap():
 
 
 def search_ratio(base, prof: dict, budget: int, tmpdir: str, uv_mode: str,
-                 post=None, vertex_colors: bool = False):
+                 post=None, vertex_colors: bool = False, tex_size: int | None = None):
     """Sekanten-Suche auf dem Decimate-Ratio, bis die Geometrie-GLB knapp unter `budget`.
 
     uv_mode: none | keep (UVs bleiben aus dem Original) | bake (neue Smart-UVs pro
     Kandidat, denn UV-Naehte splitten Vertices und kosten real 30-50 % mehr Bytes).
     post: optionaler Callback(cand) vor dem Messen (z.B. Vertex-Farben backen).
     vertex_colors: Geometrie mit Vertex-Farben messen/exportieren.
+    tex_size: Zieltextur in px -> UV-Padding in Pixeln (uv_padding_px) statt fest 0.02.
     Rueckgabe: (bestes Objekt, Groesse in Bytes, Historie).
     """
     base_tris = tri_count(base)
@@ -123,7 +124,7 @@ def search_ratio(base, prof: dict, budget: int, tmpdir: str, uv_mode: str,
     def build(ratio):
         c = make_candidate(base, ratio, prof, "protect")
         if uv_mode == "bake" and uv_unwrap is not None:
-            uv_unwrap(c)
+            uv_unwrap(c, prof, tex_size)
         if post is not None:
             post(c)
         return c, measure_geometry(c, path, prof, uv_mode, vertex_colors)
