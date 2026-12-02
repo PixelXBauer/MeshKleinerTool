@@ -76,3 +76,89 @@ def _remove_object_keep_mesh(obj) -> None:
     """Objekt loeschen, Meshdaten behalten (werden ins Original uebernommen)."""
     import bpy
     bpy.data.objects.remove(obj, do_unlink=True)
+
+
+def _select_targets(bm, prof: dict, scope: str) -> tuple[list, list]:
+    """Inseln fuer den Remesh waehlen. Rueckgabe: (Ziel-Inseln, Begruendungen)."""
+    from .cleanup import island_area
+    from .health import island_boundary_ratio, island_diag, island_signed_volume, islands
+    bm.faces.index_update()
+    isl = islands(bm)
+    if not isl:
+        return [], []
+    main = max(isl, key=island_area)
+    if scope == "main":
+        return [main], ["main"]
+    # scope == "safe": Hauptinsel immer (wie bisher: repariert den Koerper),
+    # andere nur, wenn geschlossen UND dick genug fuer das Voxelgitter.
+    vs = NORM_SIZE / prof["voxel_res"]
+    targets, why = [], []
+    for comp in isl:
+        if comp is main:
+            targets.append(comp)
+            why.append("main")
+            continue
+        area = island_area(comp)
+        if area <= 0 or island_boundary_ratio(comp) > 0.005:
+            continue                                  # offen = Schale/Platte -> nie remeshen
+        thick = 2.0 * abs(island_signed_volume(comp)) / area
+        if thick > 2.5 * vs and island_diag(comp) > 12 * vs:
+            targets.append(comp)
+            why.append(f"dick({thick:.4f})")
+    return targets, why
+
+
+def voxel_remesh_scoped(obj, prof: dict) -> dict:
+    """Voxel-Remesh nur fuer ausgewaehlte Inseln (prof['remesh_scope']).
+
+    all  -> bisheriges Verhalten (ganzes Mesh in einem Gitter).
+    main -> nur die groesste Insel (Koerper); Ruestung/Accessoires bleiben wie sie sind.
+    safe -> Hauptinsel + andere geschlossene Inseln, die > 2.5 Voxel dick sind.
+
+    Jede Ziel-Insel wird EINZELN remesht: so koennen sich Koerper und anliegende
+    Platten im Voxelgitter nicht mehr verbinden (das ergab bisher eine Mittelflaeche
+    zwischen Haut und Platte, auf die beim Bake beide Oberflaechen gleichzeitig
+    "passen" -> Pixelschnee). Das Sicherheitsnetz von voxel_remesh greift pro Insel.
+    """
+    scope = prof.get("remesh_scope", "all")
+    if scope == "all":
+        return voxel_remesh(obj, prof)
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    targets, why = _select_targets(bm, prof, scope)
+    from .health import islands
+    n_isl = len(islands(bm))
+    if not targets:
+        bm.free()
+        return dict(scope=scope, remeshed_islands=0, kept_islands=n_isl)
+    if len(targets) == n_isl == 1:
+        bm.free()
+        info = voxel_remesh(obj, prof)
+        info.update(scope=scope, remeshed_islands=1, kept_islands=0)
+        return info
+    target_sets = [{f.index for f in comp} for comp in targets]
+    all_t = set().union(*target_sets)
+    parts, infos = [], []
+    for tset in target_sets:
+        part = scene_io.duplicate(obj, "remesh_part")
+        bp = bmesh.new()
+        bp.from_mesh(part.data)
+        bp.faces.ensure_lookup_table()
+        bmesh.ops.delete(bp, geom=[f for f in bp.faces if f.index not in tset], context="FACES")
+        bmesh.ops.delete(bp, geom=[v for v in bp.verts if not v.link_faces], context="VERTS")
+        bp.to_mesh(part.data)
+        bp.free()
+        infos.append(voxel_remesh(part, prof))
+        parts.append(part)
+    bm.faces.ensure_lookup_table()
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index in all_t], context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+    for part in parts:
+        bm.from_mesh(part.data)          # haengt die Geometrie an (bmesh-Join)
+        scene_io.delete_obj(part)
+    bm.to_mesh(obj.data)
+    bm.free()
+    obj.data.validate()
+    obj.data.update()
+    return dict(scope=scope, remeshed_islands=len(targets), kept_islands=n_isl - len(targets),
+                reasons=why, parts=infos)

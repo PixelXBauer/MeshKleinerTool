@@ -9,7 +9,7 @@ try:
     MIN_TRIS = {name: PROFILES[name].get("min_tris") for name in PROFILES}
 except Exception:
     # config nicht importierbar (kein bpy-freier Import moeglich) -> hart kodieren
-    MIN_TRIS = {"humanoid": 1500, "weapon": 200, "armor": 300}
+    MIN_TRIS = {"humanoid": 1500, "weapon": 200, "armor": 300, "humanoid_armor": 2000}
 
 
 def truthy(val: str) -> bool:

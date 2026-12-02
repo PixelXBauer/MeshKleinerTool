@@ -24,7 +24,28 @@ kleines GLB (~180 KB) machen -- inkl. optionaler LODs, Textur-Bake und FBX.
 
 **Profile** (in `meshopt/config.py`): `humanoid` (Voxel-Remesh, Symmetrie,
 Kopf-/Handschutz), `weapon` (kein Remesh, Klingen-/Kantenschutz),
-`armor` (Schalen bewahren, offene Raender schuetzen, Remesh nur bei Bedarf).
+`armor` (Schalen bewahren, offene Raender schuetzen, Remesh nur bei Bedarf),
+`humanoid_armor` (Humanoid MIT Ruestung/Accessoires in einer Datei).
+
+### Kleine Teile, duenne Platten, Pixelschnee (Block 6)
+`weapon`, `armor` und `humanoid_armor` nutzen zusaetzlich (humanoid bleibt
+unveraendert, alle Schalter per `--set` einzeln steuerbar):
+- **Cleanup**: Kleinteile mit >= `keep_island_faces` Faces sind keine Floater;
+  innere Schalen nur, wenn **beide** Seiten verdeckt (`internal_test=both`);
+  Normalen **pro Insel** (`orient_mode=island`); Bake-Quelle wird mitbereinigt.
+- **Remesh** `remesh_scope=safe`: nur Hauptinsel + dicke, geschlossene Inseln,
+  jede einzeln -- Platten verschmelzen nicht mehr mit dem Koerper.
+- **Reduktion**: Inseln < `small_part_rel` der Asset-Diagonale werden geschuetzt
+  und nicht vorgeglaettet.
+- **UV**: Padding in Pixeln der Zieltextur (`uv_padding_px`), Mindest-Texelanteil
+  fuer kleine Teile (`uv_min_part_share`).
+- **Bake**: Explode (jedes Teil sieht nur sein Original), adaptiver Cage pro
+  Vertex (`bake_cage=adaptive`), 4 Samples + 2x Supersampling, Fehltreffer und
+  Hintergrund werden mit Nachbarfarben gefuellt (`bake_fill=dilate`).
+- **LOD-Bugfix**: LODs im Bake-Modus werden jetzt gebacken (vorher Original-Textur
+  auf neuen UVs = verwuerfelt).
+- Checks: `py tests/check_29.py` (ohne Blender), `tests/check_30.py` (Bake alt vs.
+  neu), `tests/check_31.py` (Platte/Niete ueberleben Cleanup + Remesh).
 
 ## Projektstruktur
 

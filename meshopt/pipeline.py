@@ -9,15 +9,16 @@ from mathutils import Matrix
 
 from . import cli, scene_io, util
 from .config import NORM_SIZE
-from .cleanup import cleanup
+from .cleanup import clean_bake_source, cleanup
 from .export import export_fbx, export_glb
 from .features import build_protect_group, limited_dissolve, pre_smooth
 from .health import mesh_health
 from .lod import build_lods
 from .reduce import search_ratio, tri_count
-from .remesh import voxel_remesh
+from .remesh import voxel_remesh_scoped
 from .report import print_summary, write_report
 from .preview import render_preview
+from . import texture
 from .texture import (bake_basecolor, bake_normal, bake_vertex_colors,
                       material_images, remove_all_images, resize_images,
                       strip_to_basecolor)
@@ -87,19 +88,20 @@ def _size_loop(obj, high, prof, tex_mode, target, tmpdir, out_path, rescale,
         util.log(f"Durchlauf {outer + 1}: Geometrie-Budget {geo_budget / 1024:.1f} KB, "
                  f"Textur {tex_size}px" if use_texture else
                  f"Durchlauf {outer + 1}: Geometrie-Budget {geo_budget / 1024:.1f} KB")
-        cand, geo_size, hist = search_ratio(obj, prof, geo_budget, tmpdir, uv_mode)
+        cand, geo_size, hist = search_ratio(obj, prof, geo_budget, tmpdir, uv_mode,
+                                            tex_size=tex_size)
         history.append(dict(tex_size=tex_size, geo_kb=round(geo_size / 1024, 1), iterations=hist))
         if tex_mode == "keep":
             resize_images(imgs_ref[0], tex_size, tmpdir)
         elif tex_mode == "bake":
             util.log("  Bake Base-Color ...")
-            bake_basecolor(high, cand, tex_size, tmpdir)
+            bake_basecolor(high, cand, tex_size, tmpdir, prof)
         elif tex_mode == "vertex":
             util.log("  Bake Vertex-Colors ...")
-            bake_vertex_colors(high, cand, tmpdir)
+            bake_vertex_colors(high, cand, tmpdir, prof)
         if bake_normal_map and tex_mode == "bake" and high is not None:
             util.log(f"  Bake Normal-Map {normal_size}px ...")
-            bake_normal(high, cand, normal_size, tmpdir)
+            bake_normal(high, cand, normal_size, tmpdir, prof)
         size = export_glb(cand, out_path, prof, with_materials=use_texture, scale=rescale,
                           vertex_colors=(tex_mode == "vertex"))
         img_bytes = max(0, size - geo_size)
@@ -145,6 +147,9 @@ def main() -> None:
     high = None
     if tex_mode in ("keep", "bake", "vertex"):
         high = scene_io.duplicate(obj, "highpoly_bake_source")
+        if prof.get("clean_bake_source"):
+            report["bake_source_cleanup"] = clean_bake_source(high, prof)
+            util.log(f"Bake-Quelle bereinigt: {report['bake_source_cleanup']}")
 
     # --- Stufe 2: Cleanup ---
     scene_io.strip_mesh_data(obj)
@@ -157,7 +162,7 @@ def main() -> None:
     remesh = _decide_remesh(prof["remesh"], health)
     if remesh == "voxel":
         util.log("Voxel-Remesh ...")
-        report["remesh"] = voxel_remesh(obj, prof)
+        report["remesh"] = voxel_remesh_scoped(obj, prof)
         if tex_mode == "keep":  # UVs sind nach Remesh weg -> Bake noetig
             tex_mode = "bake"
         report["after_remesh"] = dict(tris=tri_count(obj))
@@ -183,7 +188,8 @@ def main() -> None:
     if a.lods >= 2:
         util.log(f"LOD-Kette: {a.lods} Stufen ...")
         report["lods"] = build_lods(
-            obj, prof, a.output, a.lods, target, tmpdir, tex_mode, rescale)
+            obj, prof, a.output, a.lods, target, tmpdir, tex_mode, rescale,
+            high=high, tex_size=tex_size)
 
     # --- Stufe 5c: E6 FBX-Ausgabe (optional) ---
     if a.fbx:
@@ -204,6 +210,8 @@ def main() -> None:
     report["final"]["texture_px"] = tex_size if tex_mode not in ("none", "vertex") else 0
     report["final"]["vertex_colors"] = tex_mode == "vertex"
     report["size_search"] = history
+    if texture.LAST_STATS:
+        report["bake_stats"] = dict(texture.LAST_STATS)
     report["seconds"] = round(time.time() - t0, 1)
     rpath = a.report or os.path.splitext(a.output)[0] + ".report.json"
     write_report(report, rpath)

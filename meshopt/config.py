@@ -49,6 +49,48 @@ BASE_PROFILE = dict(
     export_normals=True,
     draco=False,
     max_iter=8,
+    # -------------------------------------------------------------------------
+    # Kleine Teile / duenne Strukturen / Baking.
+    # ALLE Defaults hier = bisheriges Verhalten (Legacy). Die neuen Verfahren
+    # werden nur in den Profilen weapon / armor / humanoid_armor eingeschaltet,
+    # damit das bewaehrte humanoid-Ergebnis unveraendert bleibt.
+    # -------------------------------------------------------------------------
+    # --- Cleanup ---
+    keep_island_faces=0,      # Insel mit >= N Faces nie als "Floater" loeschen (0 = aus)
+    internal_test="front",    # front (nur Normalenseite) | both (verdeckt nur, wenn BEIDE Seiten zu)
+    orient_mode="global",     # global (Gesamtvolumen) | island (pro Insel: Volumen bzw. Sichtbarkeit)
+    clean_bake_source=False,  # High-Poly (Bake-Quelle) ebenfalls bereinigen (innere Schalen, Normalen)
+    # --- Remesh ---
+    remesh_scope="all",       # all | main (nur groesste Insel) | safe (nur dicke, geschlossene Inseln + Hauptinsel)
+    # --- Kleinteil-Schutz bei der Reduktion ---
+    small_part_rel=0.0,       # Inseln mit BBox-Diagonale < x * Asset-Diagonale schuetzen (0 = aus)
+    small_part_weight=0.9,    # Schutzgewicht dieser Inseln
+    # --- UV ---
+    uv_angle=60.0,            # Smart-Project-Winkel
+    uv_padding_px=0,          # Insel-Padding in Pixeln der Zieltextur (0 = alt: island_margin 0.02)
+    uv_min_part_share=0.0,    # Mindest-UV-Flaechenanteil je Mesh-Insel (0 = aus, 0.02 = 2 %)
+    uv_max_boost=4.0,         # maximaler UV-Skalierfaktor (linear) fuer kleine Teile
+    # --- Bake ---
+    bake_cage="fixed",        # fixed (cage_extrusion/max_ray fest) | adaptive (Cage pro Vertex)
+    bake_extrusion=0.02,      # nur fixed (normierte Einheiten, Asset = 2.0)
+    bake_ray_dist=0.1,        # nur fixed
+    bake_cage_rel=0.008,      # adaptive: Grund-Extrusion relativ zur INSEL-Diagonale
+    bake_cage_min=0.0005,     # adaptive: Untergrenze (normiert)
+    bake_cage_max=0.03,       # adaptive: Obergrenze (normiert)
+    bake_explode=False,       # Low-Inseln + zugehoerige High-Teile beim Baken auseinanderziehen
+    bake_samples=1,           # Cycles-Samples beim Bake (>1 = Kantenglaettung)
+    bake_supersample=1,       # in N-facher Aufloesung backen, danach herunterskalieren
+    bake_fill="none",         # none | dilate (Fehltreffer + Hintergrund mit Nachbarfarben fuellen)
+    bake_margin=4,            # Bake-Margin in px (wenn uv_padding_px = 0)
+)
+
+# Gemeinsame Einstellungen fuer alles, was KEIN reiner Humanoid ist.
+_SMALL_PARTS = dict(
+    keep_island_faces=24, internal_test="both", orient_mode="island",
+    clean_bake_source=True, small_part_rel=0.15, small_part_weight=0.9,
+    uv_angle=66.0, uv_padding_px=4, uv_min_part_share=0.02, uv_max_boost=4.0,
+    bake_cage="adaptive", bake_explode=True, bake_samples=4, bake_supersample=2,
+    bake_fill="dilate",
 )
 
 PROFILES = {
@@ -67,6 +109,7 @@ PROFILES = {
     # Waffen: KEIN Voxel-Remesh (duenne Klinge wuerde zerfallen), starke Planar-
     # Reduktion auf Klingenflaechen, hoher Schutz fuer Schneiden/Kanten.
     "weapon": dict(
+        **_SMALL_PARTS,
         remesh="none", min_island_area=0.0003, fill_holes_sides=64,
         pre_smooth_iters=2,
         planar_angle=4.0, post_planar_angle=2.0,
@@ -76,11 +119,27 @@ PROFILES = {
     # Ruestung: Schalen/Platten bewahren, offene Raender schuetzen, Remesh nur
     # wenn das Mesh danach immer noch nicht wasserdicht ist.
     "armor": dict(
-        remesh="auto", voxel_res=220, fill_holes_sides=12,
+        **_SMALL_PARTS,
+        remesh="auto", remesh_scope="safe", voxel_res=220, fill_holes_sides=12,
         pre_smooth_iters=2,
         planar_angle=3.0, post_planar_angle=1.5,
         sharp_angle=35.0, sharp_weight=0.85, boundary_weight=0.9, protect_factor=1.5,
         min_tris=300, max_tris=8000, shade="auto", shade_angle=35.0,
+    ),
+    # Humanoid MIT Ruestung/Accessoires in einer Datei: Koerper wird wie bei
+    # "humanoid" behandelt, aber nur die Koerper-Insel (und andere dicke, geschlossene
+    # Inseln) wird voxel-remesht -- duenne Platten bleiben unangetastet und
+    # verschmelzen nicht mit dem Koerper. Baking getrennt pro Teil (Explode).
+    "humanoid_armor": dict(
+        **_SMALL_PARTS,
+        remesh="voxel", remesh_scope="safe", voxel_res=200, remesh_volume_tol=0.04,
+        pre_smooth_iters=1,
+        sharp_angle=45.0, sharp_weight=0.7, boundary_weight=0.9, protect_factor=1.3,
+        protect_regions=[{"axis": "Z", "from": 0.86, "to": 1.0, "weight": 0.7},
+                         {"axis": "Z", "from": 0.0, "to": 0.06, "weight": 0.4}],
+        hand_region={"fraction": 0.12, "weight": 0.9},
+        symmetry="X", origin="bottom", fill_holes_sides=12,
+        min_tris=2000, max_tris=16000, shade="auto", shade_angle=40.0,
     ),
 }
 

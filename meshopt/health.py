@@ -26,6 +26,56 @@ def islands(bm) -> list[list]:
     return result
 
 
+def island_verts(comp) -> list:
+    """Alle (eindeutigen) Vertices einer Face-Liste."""
+    seen, out = set(), []
+    for f in comp:
+        for v in f.verts:
+            if v not in seen:
+                seen.add(v)
+                out.append(v)
+    return out
+
+
+def island_signed_volume(comp) -> float:
+    """Signiertes Volumen einer Face-Liste (Faecher-Tetraeder um den Insel-Schwerpunkt).
+
+    Bezug auf den Schwerpunkt statt auf den Ursprung: fuer geschlossene Inseln
+    identisch, fuer offene Schalen deutlich weniger vom Ursprung abhaengig.
+    """
+    vs = island_verts(comp)
+    if not vs:
+        return 0.0
+    c = sum((v.co for v in vs), vs[0].co * 0.0) / len(vs)
+    vol = 0.0
+    for f in comp:
+        p = [v.co - c for v in f.verts]
+        for i in range(1, len(p) - 1):
+            vol += p[0].dot(p[i].cross(p[i + 1])) / 6.0
+    return vol
+
+
+def island_boundary_ratio(comp) -> float:
+    """Anteil offener Randkanten (oder >2-Face-Kanten) an allen Kanten der Insel."""
+    edges = {e for f in comp for e in f.edges}
+    if not edges:
+        return 1.0
+    bad = sum(1 for e in edges if len(e.link_faces) != 2)
+    return bad / len(edges)
+
+
+def island_diag(comp) -> float:
+    """BBox-Diagonale einer Face-Liste."""
+    vs = island_verts(comp)
+    if not vs:
+        return 0.0
+    xs = [v.co.x for v in vs]
+    ys = [v.co.y for v in vs]
+    zs = [v.co.z for v in vs]
+    return ((max(xs) - min(xs)) ** 2 + (max(ys) - min(ys)) ** 2
+            + (max(zs) - min(zs)) ** 2) ** 0.5
+
+
 def mesh_health(obj, merge_dist: float = 2e-5) -> dict:
     """Kennzahlen des Meshes (Manifold, Loecher, normalen, Inseln, Volumen ...)."""
     bm = bmesh.new()
