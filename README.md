@@ -1,0 +1,90 @@
+# Mesh-Baking-Tool (`meshopt`)
+
+Headless-Blender-Tool, das **KI-Rohmeshes** (GLB/GLTF/OBJ/PLY/STL) bereinigt,
+reduziert und **unter ein Groessenbudget** exportiert (Ziel in KB). Typischer
+Einsatz: aus einem dicken Hunyuan-3D-Rohmesh (20 MB) ein spiel-taugliches,
+kleines GLB (~180 KB) machen -- inkl. optionaler LODs, Textur-Bake und FBX.
+
+## Was macht es?
+
+1. **Import**: GLB/GLTF/OBJ/PLY/STL laden, joinen, auf "laengste Kante = 2.0"
+   normalisieren (dieselben Schwellwerte fuer jedes Asset).
+2. **Cleanup**: lose Elemente, doppelte Vertices (UV-Naht-Splits), degenerierte
+   Flaechen, Kanten mit >2 Flaechen, Mini-Inseln, verdeckte innere Schalen,
+   Loecher schliessen.
+3. **Remesh** (optional, profilabhaengig): Voxel-Remesh gegen ueberlappende/brockene
+   KI-Geometrie -- mit Anti-Verklumpungs-Check **und Sicherheitsnetz** (kollabiert
+   der Remesh, wird er verworfen und das Original behalten).
+4. **Reduktion**: kollabierende Dezimierung mit Kanten-/Randschutz, optionalem
+   Symmetrie-Erhalt, Planar-Dissolve -- sucht iterativ die groesste Aufloesung,
+   die noch ins Byte-Budget passt.
+5. **Textur** (optional): Base-Color behalten/baken, Vertex-Color-Bake,
+   Normal-Map-Bake.
+6. **Export**: GLB (Budget-Grenze), optional LOD-Kette und FBX.
+
+**Profile** (in `meshopt/config.py`): `humanoid` (Voxel-Remesh, Symmetrie,
+Kopf-/Handschutz), `weapon` (kein Remesh, Klingen-/Kantenschutz),
+`armor` (Schalen bewahren, offene Raender schuetzen, Remesh nur bei Bedarf).
+
+## Projektstruktur
+
+```
+meshopt_project/
+  run_meshopt.py        Einstieg fuer EINE Datei (Blender -P)
+  batch.py              Batch ueber einen ganzen Ordner (summary.csv)
+  meshopt_ordner.py     Ordner-Tool mit Pro-Datei-Unterordnern (Web-Knopf nutzt das)
+  kurzpfad.py           Hilft bei langen/leeren Pfaden (Windows)
+  make_test_assets.py   erzeugt absichtlich "kaputte" KI-artige Testmeshes
+  hunyuan_optimizer.py  Referenz-Vorlage (Herkunft der Ideen)
+  UEBERGABE-WEB.md      Doku zum Web-Zugang ("Mesh kleiner"-Knopf)
+  meshopt/              das Paket (reines Python)
+    config.py     Profile + Basisparameter
+    cli.py        Argumente
+    scene_io.py   Import/Export-Szene, Normalisierung, Modifier anwenden
+    cleanup.py    Grundsaueberung (bmesh)
+    remesh.py     Voxel-Remesh + Anti-Verklumpung + Sicherheitsnetz
+    features.py   Schutzgruppen, Vorsmooth, Planar-Dissolve
+    reduce.py     kollabierende Dezimierung + Budgetsuche
+    health.py     Mesh-Diagnose (Inseln, Manifold, Volumen ...)
+    texture.py    Base-Color/Normal/Vertex-Bake
+    lod.py        LOD-Kette
+    export.py     GLB-/FBX-Export
+    preview.py    Vorschau-PNGs (Workbench/Cycles)
+    report.py     report.json + Konsolen-Zusammenfassung
+    pipeline.py   Orchestrierung
+  tests/                check_02.py .. check_28.py (je Funktion ein Check)
+```
+
+## Aufruf
+
+```powershell
+# eine Datei
+blender.exe -b --factory-startup -P run_meshopt.py -- ^
+    --input "input\Mann BASIS.glb" --output "output\Mann BASIS.glb" --profile humanoid
+
+# ganzer Ordner (Pro-Datei-Unterordner, Original bleibt erhalten)
+py meshopt_ordner.py "<ORDNER>" --profil humanoid --zielkb 180 --lods 3 --preview --fbx
+
+# Batch + Qualitaets-Gate
+py batch.py --blender "<blender.exe>" --in raw_test --out opt_test --jobs 2
+py tests/check_21.py opt_test/summary.csv
+```
+
+Wichtige Optionen: `--profile {humanoid,weapon,armor}`, `--target-kb` / `--zielkb`,
+`--lods N`, `--preview`, `--fbx`, `--texture {auto,keep,bake,vertex,none}`,
+`--normal-map`, `--trocken`. Details in `UEBERGABE-WEB.md`.
+
+## Stand / Nachweis
+
+- Alle 21 Bauplan-Schritte + Erweiterungen **E1..E6** umgesetzt, jeder mit eigenem
+  Check (`tests/check_*.py`), Batch + Qualitaets-Gate laufen gruen.
+- Echter Nutzer-GLB `Mann BASIS.glb`: **19460 KB -> 171.6 KB** (Ziel 180 KB).
+- Bugfix (Block 5): sehr duenne, einschalige Ruestungsteile konnten zu einem
+  **leeren GLB** werden (Voxel-Remesh loeschte sie aus) -> Sicherheitsnetz in
+  `remesh.py`, Check 28.
+
+## Umgebung
+
+- Blender 5.1 (headless, `-b --factory-startup`).
+- Nur Python-Standardlib + `bpy`/`bmesh`/`mathutils`.
+- Windows/PowerShell; Python-Aufrufe via `py`.

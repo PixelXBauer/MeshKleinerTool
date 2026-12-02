@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Blender / Arbeitsartefakte
+blender_scratch/
+*.blend1
+
+# Grosse Test-Meshes + Ergebnislauf-Ordner (nicht fuer den Code noetig)
+input/
+raw_test/
+test_assets/
+ordner_test/
+opt_test/
+opt_test_fresh/
+output/
+ergebnisse/
+tests/_*.glb
+tests/_*.report.json
