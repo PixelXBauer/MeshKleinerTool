@@ -1,6 +1,10 @@
-# UEBERGABE-WEB -- meshopt im LLM-Gehirn (Web-Knopf "Mesh kleiner")
+# HINWEIS -- Herkunft & Integration (nicht Teil dieses Tools)
 
-_Stand: 2026-12-02 (Block 3, Schritt 4). Doku zum Web-Zugang des Tools `meshopt`._
+_Dieses Dokument beschreibt die **optionale Web-Einbindung** in das
+"Cockpit/LLM-Gehirn" (anderes Projekt). Fuer das eigenstaendige
+**MeshKleinerTool** ist nur die Kommandozeile (`meshopt_ordner.py`) bzw.
+`START.bat` relevant. Hier steht nur, wie sich das Tool in ein Web-UI
+einhaengen laesst -- hilfreich als Vorlage, aber ohne harte Abhaengigkeit._
 
 ## Was ist das?
 `meshopt` ist ein headless-Blender-Tool, das KI-Rohmeshes (GLB/GLTF/OBJ/PLY/STL)

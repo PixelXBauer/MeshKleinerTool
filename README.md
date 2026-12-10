@@ -1,9 +1,27 @@
-# Mesh-Baking-Tool (`meshopt`)
+# MeshKleinerTool  (`meshopt`)
 
 Headless-Blender-Tool, das **KI-Rohmeshes** (GLB/GLTF/OBJ/PLY/STL) bereinigt,
 reduziert und **unter ein Groessenbudget** exportiert (Ziel in KB). Typischer
 Einsatz: aus einem dicken Hunyuan-3D-Rohmesh (20 MB) ein spiel-taugliches,
 kleines GLB (~180 KB) machen -- inkl. optionaler LODs, Textur-Bake und FBX.
+
+## Schnellstart
+
+1. **Blender 5.1** installieren (headless wird mitbenutzt).
+2. Auf Windows: **`START.bat`** doppelklicken. Nach Ordner, Profil und Zielgroesse
+   fragt es Schritt fuer Schritt. (Blender-Pfad in der `START.bat` ggf. anpassen.)
+3. Alternativ per Kommandozeile:
+
+   ```powershell
+   py meshopt_ordner.py "<ORDNER>" --profil humanoid --zielkb 180 --lods 2 --preview
+   ```
+
+Ergebnis je Datei: ein Unterordner benannt wie die Datei (`Mann.glb\`) mit der
+kleinen Version, `<name>.report.json` und `original\` (unveraendertes Original).
+Nichts wird geloescht.
+
+Profil waehlen: `humanoid` (Figuren) · `weapon` (Waffen) · `armor` (Ruestung) ·
+`humanoid_armor` (Figur + Ruestung in einer Datei).
 
 ## Was macht es?
 

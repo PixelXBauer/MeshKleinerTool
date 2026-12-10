@@ -18,3 +18,5 @@ output/
 ergebnisse/
 tests/_*.glb
 tests/_*.report.json
+_smoketest/
+original_tmp/
