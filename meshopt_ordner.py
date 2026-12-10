@@ -101,7 +101,7 @@ def _report_lesen(pfad):
     }
 
 
-def kleiner_machen(quelle, ziel, profil, zielkb, trocken, lods, preview, fbx):
+def kleiner_machen(quelle, ziel, profil, zielkb, trocken, lods, preview, fbx, rundung="original"):
     """Ruft Blender + run_meshopt.py auf. Rueckgabe: (ok, text, info-dict)."""
     if trocken:
         return True, "TROCKENLAUF (nichts geschrieben)", {}
@@ -115,6 +115,8 @@ def kleiner_machen(quelle, ziel, profil, zielkb, trocken, lods, preview, fbx):
             "--input", q, "--output", z, "--profile", profil,
             "--target-kb", str(zielkb),
         ]
+        if rundung and rundung != "original":
+            befehl += ["--rundung", rundung]
         if lods and lods >= 2:
             befehl += ["--lods", str(lods)]
         if preview:
@@ -144,6 +146,8 @@ def main():
     p.add_argument("--lods", type=int, default=0, help="LOD-Kette (>=2) zusaetzlich")
     p.add_argument("--preview", action="store_true", help="Vorschau-PNGs erzeugen")
     p.add_argument("--fbx", action="store_true", help="zusaetzlich FBX schreiben")
+    p.add_argument("--rundung", choices=["original", "leicht", "mittel"], default="original",
+                   help="optionale Rundung: original (bisher) | leicht | mittel")
     p.add_argument("--trocken", action="store_true", help="nur zeigen, nichts aendern")
     args = p.parse_args()
 
@@ -190,7 +194,7 @@ def main():
             t0 = time.time()
             ok, text, info = kleiner_machen(
                 ziel_orig, ziel, args.profil, args.zielkb,
-                args.trocken, args.lods, args.preview, args.fbx)
+                args.trocken, args.lods, args.preview, args.fbx, args.rundung)
             sek = round(time.time() - t0, 1)
         except Exception as e:  # noqa: BLE001 -- eine kaputte Datei stoppt nicht alle
             ok, text, info = False, "Fehler: %s" % e, {}
@@ -215,7 +219,7 @@ def main():
 
     print(json.dumps({
         "ok": True, "ordner": ordner, "profil": args.profil,
-        "zielkb": args.zielkb, "anzahl": len(meshes), "gut": gut,
+        "zielkb": args.zielkb, "rundung": args.rundung, "anzahl": len(meshes), "gut": gut,
         "ergebnisse": ergebnisse,
     }, ensure_ascii=False))
 
