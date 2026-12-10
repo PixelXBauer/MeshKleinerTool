@@ -2,7 +2,7 @@
 import argparse
 import json
 
-from .config import PROFILES, build_profile
+from .config import PROFILES, RUNDUNG_PRESETS, build_profile
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -36,9 +36,12 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                     default="auto", help="Renderer fuer --preview (Default auto)")
     ap.add_argument("--preview-size", type=int, default=320,
                     help="Kantenlaenge der Vorschau-PNGs in px (Default 320)")
+    ap.add_argument("--rundung", choices=list(RUNDUNG_PRESETS), default="original",
+                    help="optionale Rundung: original (bisher) | leicht | mittel; Feinsteuerung per --set")
     ap.add_argument("--keep-temp", action="store_true")
     a = ap.parse_args(argv)
-    overrides = list(a.set)
+    overrides = [f"{k}={json.dumps(v)}" for k, v in RUNDUNG_PRESETS[a.rundung].items()]
+    overrides += list(a.set)                     # --set gewinnt (= Benutzerdefiniert)
     for key, val in (("texture", a.texture), ("tex_size", a.tex_size), ("remesh", a.remesh)):
         if val is not None:
             overrides.append(f"{key}={json.dumps(val)}")

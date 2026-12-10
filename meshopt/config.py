@@ -82,7 +82,22 @@ BASE_PROFILE = dict(
     bake_supersample=1,       # in N-facher Aufloesung backen, danach herunterskalieren
     bake_fill="none",         # none | dilate (Fehltreffer + Hintergrund mit Nachbarfarben fuellen)
     bake_margin=4,            # Bake-Margin in px (wenn uv_padding_px = 0)
+    # --- Optionale Rundung (Block 7; Default = aus = bisheriges Ergebnis, byte-identisch) ---
+    normal_mode="off",        # off | weighted (Weighted Normals; Geometrie + Bytes unveraendert)
+    wn_weight=50,             # Staerke 1..100 (50 = Blender-Standard)
+    post_smooth_iters=0,      # Taubin-Glaettung nach der Reduktion (0 = aus)
+    post_smooth_lambda=0.5,
+    post_smooth_mu=-0.53,
+    post_smooth_mask=1.0,     # 1.0 = Schutzgruppe voll beachten, 0.0 = ignorieren
+    post_smooth_max_disp=0.006,  # max. Verschiebung je Vertex (normiert, Asset = 2.0)
 )
+
+# Rundungs-Stufen (--rundung). "original" = keine Aenderung (Legacy).
+RUNDUNG_PRESETS = {
+    "original": {},
+    "leicht": {"normal_mode": "weighted"},
+    "mittel": {"normal_mode": "weighted", "post_smooth_iters": 2},
+}
 
 # Gemeinsame Einstellungen fuer alles, was KEIN reiner Humanoid ist.
 _SMALL_PARTS = dict(

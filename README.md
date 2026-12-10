@@ -45,6 +45,20 @@ Kopf-/Handschutz), `weapon` (kein Remesh, Klingen-/Kantenschutz),
 `armor` (Schalen bewahren, offene Raender schuetzen, Remesh nur bei Bedarf),
 `humanoid_armor` (Humanoid MIT Ruestung/Accessoires in einer Datei).
 
+### Rundung (Block 7)
+`--rundung original|leicht|mittel` legt eine optionale Rundung NACH der Reduktion drauf
+(Default `original` = **byte-identisches** Altverhalten). Feinsteuerung per `--set`:
+- **Weighted Normals** (`normal_mode=weighted`, `wn_weight` 1..100): aendert NUR die
+  Shading-Normalen -- Geometrie, Dreiecks- und Vertexzahl bleiben gleich. Aus dem
+  Lab-Vergleich der klare Gewinner (Shading-Fehler 6.02° -> 5.29° bei 0 Mehrbytes).
+- **Taubin-Glaettung** (`post_smooth_iters` >0, `post_smooth_lambda/mu`): glaettet die
+  Geometrie, schrumpft kaum. Die Schutzgruppe `protect` der Reduktionsbasis (Kopf,
+  Haende, Kanten, Kleinteile) bremst sie; Verschiebung je Vertex bleibt unter
+  `post_smooth_max_disp` (Default 0.006, normiert). Messwerte: verschlechtert den
+  Flaechen-Abstand -> sparsam dosieren.
+Check: `tests/check_32.py` (Default = No-Op, WN byte-neutral, Taubin im Limit und
+schont `protect`).
+
 ### Kleine Teile, duenne Platten, Pixelschnee (Block 6)
 `weapon`, `armor` und `humanoid_armor` nutzen zusaetzlich (humanoid bleibt
 unveraendert, alle Schalter per `--set` einzeln steuerbar):
@@ -91,7 +105,7 @@ meshopt_project/
     preview.py    Vorschau-PNGs (Workbench/Cycles)
     report.py     report.json + Konsolen-Zusammenfassung
     pipeline.py   Orchestrierung
-  tests/                check_02.py .. check_28.py (je Funktion ein Check)
+  tests/                check_02.py .. check_32.py (je Funktion ein Check)
 ```
 
 ## Aufruf
@@ -111,7 +125,7 @@ py tests/check_21.py opt_test/summary.csv
 
 Wichtige Optionen: `--profile {humanoid,weapon,armor}`, `--target-kb` / `--zielkb`,
 `--lods N`, `--preview`, `--fbx`, `--texture {auto,keep,bake,vertex,none}`,
-`--normal-map`, `--trocken`. Details in `UEBERGABE-WEB.md`.
+`--normal-map`, `--rundung {original,leicht,mittel}`, `--trocken`. Details in `UEBERGABE-WEB.md`.
 
 ## Stand / Nachweis
 

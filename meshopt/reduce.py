@@ -4,7 +4,7 @@ import os
 
 import bmesh
 
-from . import scene_io
+from . import rundung, scene_io
 from .cleanup import remove_loose
 from .export import export_glb
 from .features import limited_dissolve
@@ -80,7 +80,9 @@ def make_candidate(base, ratio: float, prof: dict, group: str):
     scene_io.apply_modifiers(obj)
     obj.vertex_groups.clear()
     post_fix(obj, prof)
+    rundung.post_smooth(obj, base, prof)      # Block 7: optional, Default aus
     apply_shading(obj, prof)
+    rundung.apply_normal_mode(obj, prof)      # Block 7: optional, Default aus
     return obj
 
 
