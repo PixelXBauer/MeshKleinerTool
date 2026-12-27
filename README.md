@@ -102,11 +102,25 @@ meshopt_project/
     texture.py    Base-Color/Normal/Vertex-Bake
     lod.py        LOD-Kette
     export.py     GLB-/FBX-Export
-    preview.py    Vorschau-PNGs (Workbench/Cycles)
+    preview.py    Vorschau-PNGs (Workbench/Cycles; front/side/top, B1)
     report.py     report.json + Konsolen-Zusammenfassung
     pipeline.py   Orchestrierung
-  tests/                check_02.py .. check_32.py (je Funktion ein Check)
+  tests/                check_02.py .. check_34.py (je Funktion ein Check)
 ```
+
+### Mesh-Vorschau aus drei Perspektiven (B1)
+`run_vorschau.py` rendert zu einer vorhandenen Mesh-Datei **drei** PNGs
+(`front`/`side`/`top`). Die Eingabe wird nur gelesen, nie verändert.
+```powershell
+blender.exe -b --factory-startup -P run_vorschau.py -- ^
+    --input "mesh.glb" --ausgabe-basis "vorschau\mesh" --groesse 1024 [--textur]
+# -> vorschau\mesh_front.png  mesh_side.png  mesh_top.png
+```
+Nur die technische Erzeugung der Bilder (keine Bewertung/Freigabe). Checks:
+`tests/check_33.py` (3 Ansichten, Perspektiv-Unterschied, vollständig im Bild,
+Textur sichtbar, Eingabe unverändert, Alt-Verhalten) und `tests/check_34.py`
+(CLI-Vertrag + Fehlerbehandlung, ohne Blender). Die bestehende `--preview`
+(`render_preview`, vorne+seitlich) bleibt unverändert.
 
 ## Aufruf
 
@@ -114,6 +128,10 @@ meshopt_project/
 # eine Datei
 blender.exe -b --factory-startup -P run_meshopt.py -- ^
     --input "input\Mann BASIS.glb" --output "output\Mann BASIS.glb" --profile humanoid
+
+# Mesh-Vorschau aus drei Perspektiven (B1; Eingabe bleibt unveraendert)
+blender.exe -b --factory-startup -P run_vorschau.py -- ^
+    --input "mesh.glb" --ausgabe-basis "vorschau\mesh" --groesse 1024 [--textur]
 
 # ganzer Ordner (Pro-Datei-Unterordner, Original bleibt erhalten)
 py meshopt_ordner.py "<ORDNER>" --profil humanoid --zielkb 180 --lods 3 --preview --fbx
