@@ -1,0 +1,13 @@
+{
+  "_hinweis": "Beispiel-Config fuer texopt_datei.py (--config texopt_godot_held.json). Schluessel = CLI-Optionen mit _ statt -. CLI-Optionen ueberschreiben diese Werte. Schluessel mit _ am Anfang werden ignoriert.",
+  "stufe": "godot",
+  "farbe_max": 2048,
+  "farbe_format": "jpeg",
+  "farbe_qualitaet": 90,
+  "daten_max": 2048,
+  "daten_format": "png",
+  "nur_groessere": false,
+  "_geometrie_hinweis": "ziel_tris schaltet die Geometrie ein (Blender). 0 oder weglassen = Geometrie unveraendert.",
+  "ziel_tris": 0,
+  "trimesh": "auto"
+}

@@ -16,6 +16,8 @@ opt_test/
 opt_test_fresh/
 output/
 ergebnisse/
+tex_test/
+*_textur_klein/
 tests/_*.glb
 tests/_*.report.json
 _smoketest/

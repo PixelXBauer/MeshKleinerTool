@@ -79,6 +79,48 @@ unveraendert, alle Schalter per `--set` einzeln steuerbar):
 - Checks: `py tests/check_29.py` (ohne Blender), `tests/check_30.py` (Bake alt vs.
   neu), `tests/check_31.py` (Platte/Niete ueberleben Cleanup + Remesh).
 
+## Textur-Mesh kleiner (`texopt`) -- bereits TEXTURIERTE GLB verkleinern
+
+Eigenstaendiges Zusatzmodul (importiert nichts aus `meshopt`, aendert dessen Ablauf
+nicht). Fuer den LETZTEN Schritt: das Mesh wurde schon verkleinert und danach
+texturiert, die GLB ist durch 4K-Texturen wieder gross geworden. Laeuft mit normalem
+Python 3.10+ (+ Pillow, optional trimesh); Blender nur fuer Geometrie/Re-Import-Pruefung.
+
+```powershell
+py texopt_datei.py analyse    "<datei.glb>"            # Groesse, Dreiecke, Texturen, Pruefung
+py texopt_datei.py pruefen    "<datei.glb>"            # Diagnose: warum oeffnet sich eine GLB nicht?
+py texopt_datei.py optimieren "<datei.glb>" --stufe balanced [--geometrie] [--vorschau]
+py texopt_datei.py alle       "<ordner>"   --stufe balanced
+```
+
+- Stufen: `high` (Aufloesung bleibt bis 4096, nur bessere Kompression), `balanced`
+  (Farbe/Normal 2048, ORM 1024), `game` (1024 / 512). Alpha nur, wo das Material ihn braucht.
+- Texturstufe = reines Python + Pillow; der BIN-Chunk wird komplett neu aufgebaut
+  (Offsets, 4-Byte-Ausrichtung, Laengen, mimeType). UVs, Materialien, Accessoren,
+  Animationen und Erweiterungen bleiben unangetastet.
+- `--geometrie` (Blender): doppelte Vertices zusammenfuehren, optional Collapse-Decimate
+  (`--ziel-tris N` oder `--ratio`).
+- Jede Stufe wird geprueft (Struktur, 4-Byte-Ausrichtung, Vorher/Nachher, Blender-Re-Import,
+  optional Khronos-Validator, optional trimesh). Fehler -> Stufe verworfen, letzte gueltige bleibt.
+- Ergebnis: `<name>_textur_klein\<name>_<stufe>.glb` + `.texopt.json` (+ Vorschau-PNGs).
+  Das Original wird nie veraendert.
+- Checks: `py tests/check_texopt.py` (ohne Blender), `py tests/check_texopt_blender.py`,
+  `py tests/check_texopt_optionen.py`.
+
+### Godot / Hero-Meshes (texopt 1.1)
+
+```powershell
+py texopt_datei.py optimieren "<held.glb>" --stufe godot --dry-run          # nur Bericht, nichts schreiben
+py texopt_datei.py optimieren "<held.glb>" --stufe godot --ziel-tris 150000 # 575k -> 150k Dreiecke
+py texopt_datei.py alle "<ordner>" --config texopt_godot_held.json --nur-groessere
+```
+
+- Gruppen: **Farbe** (Albedo, Emissive) `--farbe-format jpeg|png|original --farbe-qualitaet --farbe-max`,
+  **Daten** (Normal, ORM) `--daten-format png|jpeg|original --daten-qualitaet --daten-max`. Preset `godot`:
+  Albedo JPEG q90, Normal/ORM verlustfrei PNG, 2048. `--max-px` setzt alle. Hochskaliert wird nie.
+- `--nur-groessere`: Texturen bis zur Zielgroesse bleiben byte-gleich.
+- Config: `--config datei.json`, Schluessel = Optionen mit `_` (Beispiel `texopt_godot_held.json`).
+
 ## Projektstruktur
 
 ```
@@ -105,7 +147,23 @@ meshopt_project/
     preview.py    Vorschau-PNGs (Workbench/Cycles; front/side/top, B1)
     report.py     report.json + Konsolen-Zusammenfassung
     pipeline.py   Orchestrierung
+  texopt_datei.py       Textur-Mesh kleiner -- Einstieg (normales Python, GLB nachtraeglich verkleinern)
+  texopt_godot_held.json  Beispiel-Config (--config) fuer Godot-/Hero-Meshes
+  texopt/              das Paket (importiert nichts aus meshopt)
+    glb.py        GLB lesen/schreiben (Chunks, Padding, Buffer-Neuaufbau)
+    pruefen.py    Strukturpruefung (Header, Chunks, Offsets, Alignment, Bilder)
+    analyse.py    Kennzahlen (Groesse, Texturen, Dreiecke, Materialien)
+    stufen.py     Optimierungsstufen High/Balanced/Game/Godot
+    textur.py     Texturstufe (Pillow): verkleinern, Alpha weg, neu kodieren
+    vergleich.py  Vorher/Nachher-Vergleich (Materialien, UVs, Bounding-Box)
+    trimesh_pruefung.py  optionale Gegenpruefung mit trimesh
+    blender_lauf.py      startet Blender-Skripte als Kindprozess
+    bl_geometrie.py  (laeuft IN Blender) Doppel-Vertices, optionale Reduktion
+    bl_pruefen.py    (laeuft IN Blender) Re-Import-Pruefung
+    bl_vorschau.py   (laeuft IN Blender) Vorschau-PNG
+    khronos.js       optionaler Khronos-gltf-Validator-Wrapper
   tests/                check_02.py .. check_34.py (je Funktion ein Check)
+                        zusaetzlich check_texopt*.py + texopt_testassets.py
 ```
 
 ### Mesh-Vorschau aus drei Perspektiven (B1)
